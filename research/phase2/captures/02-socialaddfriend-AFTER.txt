@@ -1,0 +1,9 @@
+CompressionFlags:0
+Performing command: 'obj decompile GORealmMasterLink.SocialAddFriend'
+// Export UGORealmMasterLink::execSocialAddFriend(FFrame&, void* const)
+native final function SocialAddFriend()
+{
+	local int avatarID;
+
+
+}

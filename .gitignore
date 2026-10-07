@@ -1,0 +1,17 @@
+# .NET build output
+[Bb]in/
+[Oo]bj/
+
+# Local UELib checkout (see README, "Build and test")
+/uelib/
+
+# Captures from live runs
+rx_*.bin
+tx_*.bin
+cap_*.bin*
+
+__pycache__/
+*.pyc
+*.log
+.vs/
+.idea/

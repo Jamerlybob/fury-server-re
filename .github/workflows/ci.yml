@@ -1,0 +1,39 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      UELIB_COMMIT: dab9a3be1875d09450c021f8ecc06f5f65a56242
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      # The server reads the client's compiled script through UELib with the
+      # Fury patch applied. Upstream is pinned so the patch always applies.
+      - name: Build patched UELib
+        run: |
+          git clone https://github.com/EliotVU/Unreal-Library.git uelib
+          git -C uelib checkout "$UELIB_COMMIT"
+          git -C uelib apply ../research/phase2/uelib-fury-build35256.patch
+          dotnet build uelib/src/Eliot.UELib.csproj -c Release -f net10.0
+
+      - name: Build server
+        run: >
+          dotnet build server/Fury.ArenaServer.slnx -c Release
+          -p:FuryUELibDll="$PWD/uelib/src/bin/Release/net10.0/Eliot.UELib.dll"
+
+      # No game files in CI: the one check that pins indices against the shipped
+      # packages reports itself skipped, everything else runs.
+      - name: Selftests
+        run: |
+          dotnet exec server/src/Fury.ArenaServer/bin/Release/net10.0/Fury.ArenaServer.dll --selftest
+          dotnet exec server/src/Fury.RealmStub/bin/Release/net10.0/Fury.RealmStub.dll --selftest

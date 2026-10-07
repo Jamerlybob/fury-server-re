@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Fury.ArenaServer/Fury.ArenaServer.csproj" />
+    <Project Path="src/Fury.Net/Fury.Net.csproj" />
+    <Project Path="src/Fury.Packages/Fury.Packages.csproj" />
+    <Project Path="src/Fury.RealmStub/Fury.RealmStub.csproj" />
+  </Folder>
+</Solution>

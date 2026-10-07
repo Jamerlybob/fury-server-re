@@ -1,0 +1,26 @@
+event InitGame()
+{
+	local string Options;
+
+	// End:0x5A
+	if(WorldInfo.IsServer())
+	{
+		ErrorMessage = "Avatar creation is supposed to be run in standalone mode only.";
+		return;
+	}
+	super.InitGame(Options, ErrorMessage);
+	Class'GOGame.GOSingletons'.static.InitSingletons();
+	Class'GOGame.GOSingletons'.default.NetMode.Initialise(Options);
+	Class'GOGame.GOSingletons'.static.GetSharedSystems().Initialise(Options);
+	Class'GOGame.GOSingletons'.static.GetACSystems().Initialise(WorldInfo);
+	Address = ParseOption(Options, "login");
+	userName = ParseOption(Options, "acc");
+	Password = ParseOption(Options, "pass");
+	realmUpdateURL = ParseOption(Options, "realmurl");
+	reservedName = ParseOption(Options, "rsvname");
+	reservedName = __NFUN_201__(reservedName, "_", " ");
+	__NFUN_231__(__NFUN_168__(__NFUN_112__(__NFUN_168__(__NFUN_112__(__NFUN_168__(__NFUN_112__(__NFUN_168__("Login server address =", Address), ", Account name ="), userName), ", Password ="), Password), ", ReservedName="), reservedName));
+	__NFUN_231__(__NFUN_168__("Realm status update URL =", realmUpdateURL));
+	Class'GOGame.GOSingletons'.static.GetACSystems().realmUpdate.UpdateURL = realmUpdateURL;
+	//return;	
+}

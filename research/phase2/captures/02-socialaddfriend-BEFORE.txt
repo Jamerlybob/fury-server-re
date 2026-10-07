@@ -1,0 +1,18 @@
+CompressionFlags:0
+Performing command: 'obj decompile GORealmMasterLink.SocialAddFriend'
+UELib.DeserializationException: Couldn't load object Function'GOGame.GORealmMasterLink.SocialAddFriend' as type UELib.Core.UFunction due thrown exception System.InvalidCastException: Unable to cast object of type 'UELib.Core.UnknownObject' to type 'UELib.Core.UField'.
+   at UELib.UObjectStream.ReadObject[T]()
+   at UELib.Core.UStruct.Deserialize()
+   at UELib.Core.UFunction.Deserialize()
+   at UELib.Core.UObject.Deserialize(IUnrealStream stream)
+   at UELib.Core.UObject.Load(UObjectStream stream)
+ ---> System.InvalidCastException: Unable to cast object of type 'UELib.Core.UnknownObject' to type 'UELib.Core.UField'.
+   at UELib.UObjectStream.ReadObject[T]()
+   at UELib.Core.UStruct.Deserialize()
+   at UELib.Core.UFunction.Deserialize()
+   at UELib.Core.UObject.Deserialize(IUnrealStream stream)
+   at UELib.Core.UObject.Load(UObjectStream stream)
+   --- End of inner exception stack trace ---
+   at UELib.Core.UObject.Load(UObjectStream stream)
+   at UELib.Core.UObject.Load[T]()
+function ();
