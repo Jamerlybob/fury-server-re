@@ -15,9 +15,8 @@ using Fury.Packages;
 //   HELLO -> CHALLENGE, LOGIN -> [USES x N] + WELCOME, CRC x 11, JOIN -> actor channels
 //
 // Reliable delivery lives in Fury.Net.NetConnection, actor replication in
-// Fury.Packages.ArenaSession. Offline modes (--selftest, --replay, --packages,
-// --classcache, --replicate, --session, --movement-replay) are in SelfTests.cs
-// and Reports.cs. Every flag is listed in server/README.md.
+// Fury.Packages.ArenaSession. For offline checks and diagnostics see
+// SelfTests.cs and Reports.cs. Flags are listed in server/README.md.
 
 const string BindAddress = "127.0.0.1";
 const int ArenaPort = 7777;

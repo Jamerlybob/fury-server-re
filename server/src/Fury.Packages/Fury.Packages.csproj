@@ -20,7 +20,7 @@
 
   <Target Name="CheckFuryUELibDll" BeforeTargets="ResolveAssemblyReferences">
     <Error Condition="!Exists('$(FuryUELibDll)')"
-           Text="Fury.Packages needs the Fury-aware UELib fork DLL. Expected at '$(FuryUELibDll)'. Rebuild it from research/phase2/uelib-fury-build35256.patch (docs/SETUP.md), or pass -p:FuryUELibDll=&lt;path&gt;." />
+           Text="Fury.Packages needs the patched UELib DLL. Expected at '$(FuryUELibDll)'. See 'Build and test' in the top-level README.md, or pass -p:FuryUELibDll=&lt;path&gt;." />
   </Target>
 
   <ItemGroup>
