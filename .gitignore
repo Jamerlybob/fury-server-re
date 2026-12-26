@@ -5,6 +5,10 @@
 # Local UELib checkout (see README, "Build and test")
 /uelib/
 
+# Local client inputs for --selftest and --classcache
+/GOGame/ScriptFinalRelease/
+/research/decompiled/
+
 # Captures from live runs
 rx_*.bin
 tx_*.bin

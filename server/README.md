@@ -35,10 +35,11 @@ src/Fury.RealmStub/      HTTP realm-status reply, the minimum the client accepts
 
 ## Build
 
-Build the patched UELib first (top-level README), then:
+Build the [patched UELib](../README.md#build-and-test) first. Then, from
+the repository root (Bash or PowerShell):
 
 ```
-dotnet build server/Fury.ArenaServer.slnx -p:FuryUELibDll=<path to Eliot.UELib.dll>
+dotnet build server/Fury.ArenaServer.slnx -c Release -p:FuryUELibDll="$PWD/uelib/src/bin/Release/net10.0/Eliot.UELib.dll"
 ```
 
 Run the built DLLs with `dotnet exec`. On Windows, Smart App Control can block
@@ -46,20 +47,25 @@ a freshly built `.exe`, and `dotnet exec` on the DLL sidesteps that.
 
 ## Offline modes
 
-None of these open a socket.
+Both `--selftest` commands in the [build instructions](../README.md#build-and-test)
+run without opening a socket. The realm stub checks the HTTP status line,
+content length and response body. The following modes are for the arena
+server and also run offline:
 
 | flag | needs game files | what it does |
 |---|---|---|
-| `--selftest` | no | byte-exact `HELLO` against a real capture, reliable-delivery bookkeeping, object-reference codec, handle tables, value serializers, actor replication, session ordering, movement RPC round-trip, package negotiation |
+| `--selftest` | no | byte-exact `HELLO` against a real capture, reliable delivery (including packet-id wrap and timed retries), object-reference codec, handle tables, value serializers, actor replication, session ordering, movement RPC round-trip, package negotiation |
 | `--replay <dir>` | no | decode a directory of captured datagrams |
 | `--packages [scriptDir]` | yes | print the replication net-index space |
-| `--classcache [Class...] [scriptDir]` | yes | print and verify the handle table per class |
+| `--classcache [Class...] [scriptDir] [--decompiled <dir>]` | yes | print and verify the handle table per class; optionally cross-check against decompiled replication blocks |
 | `--replicate [Class...] [scriptDir]` | yes | build the initial replication for a class and print it |
+| `--funcflags <ClassName> <FunctionName> [scriptDir]` | yes | print the flags for a script function |
 | `--session all [scriptDir]` | yes | dry-run the whole post-`JOIN` session, every bunch |
-| `--movement-replay <dir>` | yes | decode the movement RPCs in a saved capture |
+| `--movement-replay <dir> [--script <scriptDir>]` | yes | decode the movement RPCs in a saved capture |
 
-"Game files" means the client's `GOGame/ScriptFinalRelease` directory. Pass it
-as `scriptDir` / `--script`, or set `FURY_SCRIPT_DIR` for the selftest.
+`scriptDir` defaults to `GOGame/ScriptFinalRelease` in the repository root.
+For `--selftest`, set `FURY_SCRIPT_DIR` to use a different directory. If the
+directory is missing, only the shipped-package index check is skipped.
 
 ## Live
 
@@ -77,13 +83,20 @@ bypasses the client's native RPC tier.
 | `--actors GRI[,PRI,PC,Pawn] \| all` | after `JOIN`, open an actor channel per listed actor |
 | `--uses` | send the `USES` package lines before `WELCOME` |
 | `--basepkg self\|empty\|omit` | how `BASEPKG` is written in each `USES` line |
-| `--welcome "<line>"`, `--challenge "<line>"` | override the control replies |
+| `--welcome "<line>"`, `--challenge "<line>"` | override the control replies (`--reply` is an alias for `--challenge`) |
 | `--capture <dir>` | save every datagram as `rx_*.bin` / `tx_*.bin` |
 | `--no-ack`, `--observe-only`, `--max-sends <n>` | probes: withhold ACKs, never reply, cap sends |
 
 Several flags exist only because they were the experiment that settled a
 question (`--uses-d0`, `--uses-gen`, `--uses-key`). They are kept so the
 refuted alternatives stay reproducible.
+
+## Realm stub
+
+`Fury.RealmStub` is a separate executable. `--realm-id <n>` selects a positive
+realm id (default `1`), and `--status <n>` selects normal (`0`, the default),
+full (`1`) or unavailable (`2`). In live mode `--once` stops the stub after
+one request.
 
 ## The handshake
 

@@ -106,8 +106,8 @@ A few findings that cost the most time:
 
 ## Build and test
 
-Needs the .NET 10 SDK. The server links against UELib with the Fury patch
-applied, so build that first:
+Needs the .NET 10 SDK. From the repository root, build the patched UELib
+and run both offline selftests as in CI (Bash or PowerShell):
 
 ```
 git clone https://github.com/EliotVU/Unreal-Library.git uelib
@@ -115,18 +115,23 @@ git -C uelib checkout dab9a3be1875d09450c021f8ecc06f5f65a56242
 git -C uelib apply ../research/phase2/uelib-fury-build35256.patch
 dotnet build uelib/src/Eliot.UELib.csproj -c Release -f net10.0
 
-dotnet build server/Fury.ArenaServer.slnx -p:FuryUELibDll=<absolute path>/uelib/src/bin/Release/net10.0/Eliot.UELib.dll
-dotnet exec server/src/Fury.ArenaServer/bin/Debug/net10.0/Fury.ArenaServer.dll --selftest
+dotnet build server/Fury.ArenaServer.slnx -c Release -p:FuryUELibDll="$PWD/uelib/src/bin/Release/net10.0/Eliot.UELib.dll"
+dotnet exec server/src/Fury.ArenaServer/bin/Release/net10.0/Fury.ArenaServer.dll --selftest
+dotnet exec server/src/Fury.RealmStub/bin/Release/net10.0/Fury.RealmStub.dll --selftest
 ```
 
-The selftests need no game files. Running against a real client does:
-`server/README.md` has the flags.
+The selftests run without game files. If the client script directory is
+absent, the arena selftest reports one skip: the shipped-package index check.
+The object-reference codec tests still run. See the [server README](server/README.md#offline-modes)
+for `FURY_SCRIPT_DIR` and the other offline modes.
 
 ## Reading the research notes
 
-The files under `research/` are working notes, published as written. They
-refer to step labels (`7o(11)`, `m4`) and to planning documents that are not
-part of this repo. The step labels are just the order things were tried in.
+The files under `research/` are working notes, published as written. The step
+labels (`7o(11)`, `m4`) are just the order things were tried in. Some documents
+referenced in the notes and code comments aren't in this repo, including
+`research/phase3/README.md` and `research/phase4a/README.md`. For the published
+wire notes, start with [the phase 3 index](research/phase3/re/README.md).
 
 ## How this was built
 

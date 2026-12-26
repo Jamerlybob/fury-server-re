@@ -9,7 +9,7 @@ namespace Fury.Net;
 ///
 /// Verified against the Phase 3 step-1 capture: encoding the client's own
 /// <c>HELLO</c> bunch with this writer reproduces the captured 53 bytes
-/// byte-for-byte (see <c>Fury.Net.Tests</c> / the --selftest path).
+/// byte-for-byte (see <c>Fury.ArenaServer --selftest</c>).
 /// </summary>
 public sealed class BitWriter
 {

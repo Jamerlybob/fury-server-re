@@ -50,8 +50,8 @@ internal static class SelfTests
 
     // --- offline check: NetConnection reliable-delivery bookkeeping (m4 step 2) ---
     // Drives a synthetic ack/nak stream through NetConnection and asserts OutRec
-    // transitions, gap-derived NAK resend, and contiguous release. Also checks the
-    // refactored send path is still byte-exact vs the captured HELLO.
+    // transitions, gap-derived NAK resend across packet-id wrap, timed retries,
+    // and contiguous release. Also checks the send path against the captured HELLO.
     internal static int ReliableSelfTest()
     {
         var fails = new List<string>();
@@ -77,6 +77,25 @@ internal static class SelfTests
         Check(NetConnection.MakeRelative(16383, 16384, 16384) == 16383, "MakeRelative mishandled a just-behind id");
         Check(NetConnection.MakeRelative(5, 5, 16384) == 5, "MakeRelative(x,x) != x");
 
+        static int SendLine(NetConnection c, NetChannel ch, int i)
+        {
+            var b = new OutBunch { ChIndex = 0, ChType = ChannelType.Control, BOpen = i == 0, BReliable = true };
+            foreach (byte x in ControlChannel.EncodeFString($"LINE {i}")) b.Data.WriteBits(x, 8);
+            return c.SendBunch(ch, b);
+        }
+
+        void CheckResend(byte[] packet, int packetId, int line)
+        {
+            var resent = IncomingPacket.Parse(packet);
+            Check(resent.PacketId == packetId, $"resent packet id {resent.PacketId}, want {packetId}");
+            Check(!resent.ParseIncomplete && resent.Bunches.Count == 1, $"packet {packetId}: want one complete bunch");
+            if (resent.Bunches.Count != 1) return;
+            var b = resent.Bunches[0];
+            Check(b.BReliable && b.ChSequence == line + 1, $"packet {packetId}: want reliable sequence {line + 1}");
+            Check(b.BOpen == (line == 0), $"packet {packetId}: resend changed the open flag");
+            Check(b.ControlLines is [var text] && text == $"LINE {line}", $"packet {packetId}: want LINE {line}");
+        }
+
         // 3. OutRec lifecycle: 3 reliable bunches, ack #0, then a gap ack that NAKs #1,
         //    then the tail ack that releases everything.
         {
@@ -86,11 +105,7 @@ internal static class SelfTests
 
             int[] pid = new int[3];
             for (int i = 0; i < 3; i++)
-            {
-                var b = new OutBunch { ChIndex = 0, ChType = ChannelType.Control, BOpen = i == 0, BReliable = true };
-                foreach (byte x in ControlChannel.EncodeFString($"LINE {i}")) b.Data.WriteBits(x, 8);
-                pid[i] = c.SendBunch(ch, b);
-            }
+                pid[i] = SendLine(c, ch, i);
             Check(pid is [0, 1, 2], $"packet ids were [{string.Join(",", pid)}], want [0,1,2]");
             Check(ch.UnackedCount == 3, $"OutRec {ch.UnackedCount} after 3 sends, want 3");
             Check(sent.Count == 3, $"{sent.Count} packets on the wire after 3 sends, want 3");
@@ -102,20 +117,73 @@ internal static class SelfTests
             c.OnAck(2);   // client skipped 1 -> NAK 1 -> resend as packet 3
             Check(c.OutPacketsLost == 1, $"OutPacketsLost {c.OutPacketsLost} after the gap, want 1");
             Check(sent.Count == 4, $"{sent.Count} packets after the NAK resend, want 4");
-            var resent = IncomingPacket.Parse(sent[3]);
-            Check(resent.PacketId == 3, $"resent packet id {resent.PacketId}, want 3");
-            Check(resent.Bunches.Count == 1 && resent.Bunches[0].ChSequence == 2,
-                "resend did not keep the original ChSequence 2");
-            Check(resent.Bunches.Count == 1 && resent.Bunches[0].ControlLines is ["LINE 1"],
-                "resend payload changed");
+            if (sent.Count == 4) CheckResend(sent[3], 3, 1);
             Check(ch.UnackedCount == 2, $"OutRec {ch.UnackedCount} after the gap ack, want 2 (seq2 re-pending, seq3 acked but not at front)");
+
+            // Seq2 has used its retry; seq3 is still on the list but already acked.
+            c.ResendTimedOut(timeoutMs: 0, maxResends: 1);
+            Check(sent.Count == 4, "timeout resent a capped or already acked bunch");
 
             c.OnAck(3);   // the resent packet lands
             Check(ch.UnackedCount == 0, $"OutRec {ch.UnackedCount} after the tail ack, want 0");
         }
 
+        // 4. Lose the open and the next bunch on opposite sides of the 14-bit wrap.
+        {
+            var sent = new List<byte[]>();
+            var c = new NetConnection { SendPacket = sent.Add };
+            // Advance both counters through the public API without retaining any bunches.
+            for (int id = 0; id < NetConnection.MaxPacketId - 1; id++)
+            {
+                c.BuildKeepAlivePacket();
+                c.OnAck(id);
+            }
+            var ch = c.Channel(0, ChannelType.Control);
+            for (int i = 0; i < 3; i++) SendLine(c, ch, i);
+            var ids = sent.Select(p => IncomingPacket.Parse(p).PacketId).ToArray();
+            Check(ids is [16383, 0, 1], $"wire ids were [{string.Join(",", ids)}], want [16383,0,1]");
+
+            c.OnAck(1);   // skips 16383 and 0; their resends get wire ids 2 and 3
+            Check(c.OutAckPacketId == 16385 && c.OutPacketsLost == 2, "wrapped ACK 1 did not account for both losses");
+            Check(sent.Count == 5, $"{sent.Count} packets after the wrapped gap, want 5");
+            if (sent.Count == 5)
+            {
+                CheckResend(sent[3], 2, 0);
+                CheckResend(sent[4], 3, 1);
+            }
+            Check(ch.OpenPacketId == 16386, "open did not move to the full id of its resend");
+
+            c.OnAck(1);   // duplicate, then late ACKs for the original sends
+            c.OnAck(0);
+            c.OnAck(16383);
+            Check(c.OutAckPacketId == 16385 && c.OutPacketsLost == 2 && sent.Count == 5,
+                "duplicate or late ACK moved the ACK counter or caused another loss/resend");
+            Check(!ch.OpenAcked && ch.UnackedCount == 3, "late ACK released a resent bunch");
+            c.OnAck(2);
+            Check(ch.OpenAcked && ch.UnackedCount == 2, "ACK 2 should release only the resent open");
+            c.OnAck(3);
+            Check(ch.UnackedCount == 0 && sent.Count == 5, "ACK 3 should release the remaining prefix without resending");
+        }
+
+        // 5. Exercise both sides of the timeout and the retry cap without sleeping.
+        {
+            var sent = new List<byte[]>();
+            var c = new NetConnection { SendPacket = sent.Add };
+            var ch = c.Channel(0, ChannelType.Control);
+            SendLine(c, ch, 0);
+            c.ResendTimedOut(long.MaxValue);
+            Check(sent.Count == 1, "timeout resent a bunch before its deadline");
+            c.ResendTimedOut(timeoutMs: 0, maxResends: 1);
+            Check(sent.Count == 2, "timeout did not resend the open exactly once");
+            if (sent.Count == 2) CheckResend(sent[1], 1, 0);
+            c.ResendTimedOut(timeoutMs: 0, maxResends: 1);
+            Check(sent.Count == 2 && ch.UnackedCount == 1, "retry cap should retain the bunch without resending");
+            c.OnAck(1);
+            Check(ch.OpenAcked && ch.UnackedCount == 0 && sent.Count == 2, "timed resend was not released on ACK 1");
+        }
+
         Console.WriteLine(fails.Count == 0
-            ? "RELIABLE SELFTEST PASS: OutRec + gap-NAK resend + contiguous release behave per wire-format.md §5."
+            ? "RELIABLE SELFTEST PASS: gap-NAK resend, packet-id wrap, timed retries and contiguous release."
             : "RELIABLE SELFTEST FAIL:\n  - " + string.Join("\n  - ", fails));
         return fails.Count == 0 ? 0 : 1;
     }
